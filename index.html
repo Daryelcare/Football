@@ -1,0 +1,456 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gunners Memory Test</title>
+<meta name="claude:search" content="A football memory quiz about Arsenal's real matches from 2024/25 onwards in every competition. It picks a random fixture and the player types the score into a stadium scoreboard, with optional bonus guesses for Arsenal's scorers and the exact date. Points, streaks and a history of answers are kept in the browser. Like a pub quiz or a trivia scoreboard game.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: matchday excitement, a bit of swagger, but tidy and fair like a referee.
+   IDEA: the old analogue stadium scoreboard: he slots the numbers in himself.
+   PICTURE: the scoreboard, full width, team names and two big score slots, floodlights above.
+   COLOUR and TYPE: Arsenal red field, white, brass for points; Barlow Condensed for the board, Barlow for text.
+   LAYOUT: red band with stats strip; board; reveal under it; filters and history below; stack on phones. */
+:root{color-scheme:light dark;--red:#d50a12;--red2:#a3060c;--bg:light-dark(#fff,#120607);--ink:light-dark(#1b1112,#f6eeee);--mut:light-dark(#6c5b5c,#bfa9aa);--line:light-dark(#ecdede,#3a2224);--card:light-dark(#fbf5f5,#1d0d0e);--board:#151213;--brass:#e3b04b;--ok:#1f8a4c;--bad:#c4161c}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Barlow,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(20px,3.5vw,48px) max(5vw,16px)}
+.wrap{max-width:1100px;margin:0 auto}
+h1,h2,.cond{font-family:"Barlow Condensed",Barlow,sans-serif}
+.top{background:var(--red);color:#fff;padding-bottom:clamp(90px,12vw,140px)}
+.top .wrap{display:flex;flex-wrap:wrap;gap:16px 32px;align-items:end;justify-content:space-between}
+h1{font-size:clamp(34px,5.4vw,52px);line-height:1.05;margin:0;font-weight:800;text-wrap:balance}
+.top p{margin:6px 0 0;opacity:.9;max-width:52ch}
+.stats{display:flex;gap:clamp(14px,3vw,30px)}
+.stat b{display:block;font:800 clamp(30px,4vw,40px)/1 "Barlow Condensed",sans-serif}
+.stat span{font-size:13px;opacity:.85}
+.stat.pts b{color:#ffe1a0}
+main{margin-top:calc(-1 * clamp(90px,12vw,140px))}
+.board{background:var(--board);color:#fff;border-radius:18px;padding:clamp(16px,3vw,30px);box-shadow:0 24px 50px -20px #0009,inset 0 0 0 6px #262122,inset 0 0 0 8px #3a3334;position:relative}
+.lights{display:flex;justify-content:center;gap:10px;margin:-4px 0 14px}
+.lights i{width:9px;height:9px;border-radius:50%;background:#fff7d6;box-shadow:0 0 10px 2px #fff3c0aa}
+.meta{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;text-align:center;font-size:15px;color:#e8dede}
+.chip{display:inline-block;padding:3px 12px;border-radius:99px;background:#2c2627;border:1px solid #463c3d;white-space:nowrap}
+.chip.comp{background:var(--red);border-color:var(--red)}
+.row{display:grid;grid-template-columns:minmax(0,1fr) auto auto auto minmax(0,1fr);align-items:center;gap:clamp(8px,2vw,20px);margin:clamp(18px,3vw,28px) 0 10px}
+.team{font:800 clamp(22px,4.2vw,44px)/1.05 "Barlow Condensed",sans-serif;text-transform:uppercase;text-wrap:balance}
+.team.l{text-align:right}.team.ars{color:#ff5a5f}
+.team small{display:block;font:600 13px/1.4 Barlow,sans-serif;text-transform:none;color:#b9aeae;margin-top:4px}
+.slot{width:clamp(64px,11vw,104px);height:clamp(80px,13vw,124px);border-radius:10px;background:#050404;border:2px solid #3d3536;color:#ffd35c;font:800 clamp(48px,8vw,84px)/1 "Barlow Condensed",sans-serif;text-align:center;padding:0;caret-color:#ffd35c;-moz-appearance:textfield}
+.slot::-webkit-inner-spin-button,.slot::-webkit-outer-spin-button{-webkit-appearance:none}
+.slot:focus{outline:3px solid #ffd35c;outline-offset:2px}
+.slot.right{color:#7dff9d;border-color:#2c7a45}.slot.wrong{color:#ff7b7b;border-color:#8a2b2b}
+.dash{font:800 clamp(36px,6vw,60px)/1 "Barlow Condensed",sans-serif;color:#7f7374}
+.note{text-align:center;font-size:13px;color:#a99d9e;margin:0}
+.extras{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:12px;margin-top:20px}
+.extras label{display:block;font-size:13px;color:#cfc3c4;margin-bottom:4px}
+.extras input{width:100%;min-height:44px;font:16px Barlow,sans-serif;padding:8px 12px;border-radius:9px;border:1px solid #4a4142;background:#221d1e;color:#fff}
+.extras input:focus{outline:2px solid #ffd35c;outline-offset:1px}
+.actions{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin-top:20px}
+button{font:600 16px Barlow,sans-serif;min-height:44px;padding:10px 22px;border-radius:99px;border:0;cursor:pointer}
+button:focus-visible{outline:3px solid #ffd35c;outline-offset:2px}
+.go{background:var(--red);color:#fff}.go:hover{background:#ef1a22}
+.ghost{background:transparent;color:#e8dede;border:1px solid #5a4f50}
+.hint{background:transparent;color:#cfc3c4;text-decoration:underline;padding:10px 12px}
+.reveal{margin-top:22px;border-top:1px dashed #4a4142;padding-top:20px;display:none}
+.reveal.show{display:block;animation:up .35s ease-out}
+@keyframes up{from{opacity:0;transform:translateY(8px)}}
+@media (prefers-reduced-motion:reduce){.reveal.show{animation:none}}
+.verdict{text-align:center;font:800 clamp(26px,4vw,36px)/1.1 "Barlow Condensed",sans-serif;margin:0}
+.verdict.ok{color:#7dff9d}.verdict.half{color:#ffd35c}.verdict.no{color:#ff7b7b}
+.final{text-align:center;color:#e8dede;margin:6px 0 16px}
+.final b{color:#fff}
+.scorers{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;font-size:15px}
+.scorers h3{margin:0 0 4px;font:700 17px "Barlow Condensed",sans-serif;color:#cfc3c4}
+.scorers ul{list-style:none;margin:0;padding:0}
+.scorers li{padding:2px 0}
+.scorers .hit{color:#7dff9d}.scorers .hit::after{content:" ✓"}
+.scorers .r{text-align:right}
+.pts-line{text-align:center;margin-top:14px;color:#ffe1a0;font-weight:600}
+section h2{font-size:28px;line-height:1.1;margin:0 0 12px}
+.cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:clamp(20px,4vw,48px)}
+fieldset{border:0;padding:0;margin:0 0 16px}
+legend{font-weight:600;margin-bottom:8px}
+.toggles{display:flex;flex-wrap:wrap;gap:8px}
+.toggles label{display:inline-flex;align-items:center;gap:8px;min-height:40px;padding:6px 14px;border-radius:99px;border:1px solid var(--line);background:var(--card);cursor:pointer;font-size:15px}
+.toggles input{accent-color:var(--red);width:18px;height:18px;margin:0}
+.toggles label:has(input:checked){border-color:var(--red)}
+.small{font-size:14px;color:var(--mut)}
+.hist{list-style:none;margin:0;padding:0;border-top:1px solid var(--line)}
+.hist li{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:12px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
+.hist .dot{width:12px;height:12px;border-radius:50%}
+.hist .m{font-weight:600}.hist .s{font-size:14px;color:var(--mut)}
+.hist .p{font:700 18px "Barlow Condensed",sans-serif;white-space:nowrap;text-align:right}
+.empty{color:var(--mut);padding:14px 0}
+.danger{background:var(--card);color:var(--ink);border:1px solid var(--line);font-size:15px;padding:8px 16px}
+.confirm{display:none;gap:8px;align-items:center;flex-wrap:wrap;margin-top:8px}
+.confirm.show{display:flex}
+.confirm .yes{background:var(--bad);color:#fff;padding:8px 16px;font-size:15px}
+footer{border-top:1px solid var(--line);color:var(--mut);font-size:14px}
+footer a{color:inherit}
+@media(max-width:600px){
+ .row{grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);row-gap:6px}
+ .team{grid-row:1;font-size:22px}.team.l{grid-column:1;text-align:center}.team.r{grid-column:3;text-align:center}
+ .row .slot:nth-of-type(1){grid-row:2;grid-column:1;justify-self:center}.dash{grid-row:2;grid-column:2}.row .slot:nth-of-type(2){grid-row:2;grid-column:3;justify-self:center}
+ .extras,.cols,.scorers{grid-template-columns:minmax(0,1fr)}
+ .scorers .r{text-align:left}
+}
+</style>
+</head>
+<body>
+<header class="band top">
+ <div class="wrap">
+  <div>
+   <h1>Gunners Memory Test</h1>
+   <p>A real Arsenal match comes up. Type the score. Bonus points for naming Arsenal's scorers and the exact date.</p>
+  </div>
+  <div class="stats" aria-live="polite">
+   <div class="stat pts"><b id="sPts">0</b><span>points</span></div>
+   <div class="stat"><b id="sExact">0/0</b><span>exact scores</span></div>
+   <div class="stat"><b id="sStreak">0</b><span>streak</span></div>
+   <div class="stat"><b id="sBest">0</b><span>best streak</span></div>
+  </div>
+ </div>
+</header>
+
+<main class="band" style="padding-top:0">
+ <div class="wrap">
+  <form class="board" id="board" autocomplete="off">
+   <div class="lights" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+   <div class="meta" id="meta"></div>
+   <div class="row">
+    <div class="team l" id="t1"></div>
+    <input class="slot" id="g1" type="number" inputmode="numeric" min="0" max="20" required aria-label="Home goals">
+    <div class="dash" aria-hidden="true">–</div>
+    <input class="slot" id="g2" type="number" inputmode="numeric" min="0" max="20" required aria-label="Away goals">
+    <div class="team r" id="t2"></div>
+   </div>
+   <p class="note" id="scoreNote">Score after 90 minutes, or after extra time if it went that far. Penalty shootouts don't count.</p>
+   <div class="extras">
+    <div><label for="sc">Arsenal scorers (bonus, separate with commas)</label><input id="sc" type="text" placeholder="e.g. Saka, Havertz, own goal"></div>
+    <div><label for="dt">Date (bonus)</label><input id="dt" type="date"></div>
+   </div>
+   <div class="actions">
+    <button class="go" type="submit" id="check">Check answer</button>
+    <button class="ghost" type="button" id="skip">Skip this one</button>
+    <button class="hint" type="button" id="hint">Show the month as a hint</button>
+   </div>
+   <div class="reveal" id="reveal" aria-live="polite"></div>
+  </form>
+ </div>
+</main>
+
+<section class="band">
+ <div class="wrap cols">
+  <div>
+   <h2>Which matches?</h2>
+   <fieldset><legend>Seasons</legend><div class="toggles" id="fSeason"></div></fieldset>
+   <fieldset><legend>Competitions</legend><div class="toggles" id="fComp"></div></fieldset>
+   <p class="small" id="pool"></p>
+   <h2 style="margin-top:28px">Scoring</h2>
+   <p class="small" style="margin:0">Exact score 3 points, right result (win, draw or loss) 1 point. Each Arsenal scorer named 1 point. Exact date 2 points, or 1 if within three days. Using the month hint halves the date points. The streak counts exact scores in a row.</p>
+   <button class="danger" type="button" id="reset" style="margin-top:16px">Reset score and history</button>
+   <div class="confirm" id="confirm"><span>Clear all points and history?</span><button class="yes" type="button" id="resetYes">Yes, clear</button><button class="danger" type="button" id="resetNo">Keep</button></div>
+  </div>
+  <div>
+   <h2>Answers so far</h2>
+   <ul class="hist" id="hist"></ul>
+  </div>
+ </div>
+</section>
+
+<footer class="band">
+ <div class="wrap">Results and scorers come from Wikipedia's Arsenal season articles, up to <span id="upd">2026-12-06</span>. Premier League scores were cross-checked against football-data.co.uk. Not affiliated with Arsenal FC.</div>
+</footer>
+
+<script>
+/*DATA*/const MATCHES=[
+{"s":"2024/25","c":"Friendly","rd":"Friendly","d":"2024-07-24","h":true,"o":"Bournemouth","ft":[1,1],"g1":[["Vieira","18'"]],"g2":[["Semenyo","73'"]],"v":"Dignity Health Sports Park","pen":[5,4]},
+{"s":"2024/25","c":"Friendly","rd":"Friendly","d":"2024-07-27","h":true,"o":"Manchester United","ft":[2,1],"g1":[["Gabriel Jesus","26'"],["Martinelli","81'"]],"g2":[["Højlund","10'"]],"v":"SoFi Stadium","pen":[3,4]},
+{"s":"2024/25","c":"Friendly","rd":"Friendly","d":"2024-07-31","h":false,"o":"Liverpool","ft":[2,1],"g1":[["Salah","13'"],["Carvalho","34'"]],"g2":[["Havertz","40'"]],"v":"Lincoln Financial Field"},
+{"s":"2024/25","c":"Friendly","rd":"Friendly","d":"2024-08-07","h":true,"o":"Bayer Leverkusen","ft":[4,1],"g1":[["Zinchenko","8'"],["Trossard","9'"],["Gabriel Jesus","38'"],["Havertz","65'"]],"g2":[["Hložek","76'"]],"v":"Emirates Stadium"},
+{"s":"2024/25","c":"Friendly","rd":"Emirates Cup","d":"2024-08-11","h":true,"o":"Lyon","ft":[2,0],"g1":[["Saliba","9'"],["Gabriel","27'"]],"g2":[],"v":"Emirates Stadium"},
+{"s":"2024/25","c":"Premier League","rd":"Matchday 1","d":"2024-08-17","h":true,"o":"Wolverhampton Wanderers","ft":[2,0],"g1":[["Havertz","25'"],["Saka","74'"]],"g2":[],"v":"Emirates Stadium"},
+{"s":"2024/25","c":"Premier League","rd":"Matchday 2","d":"2024-08-24","h":false,"o":"Aston Villa","ft":[0,2],"g1":[],"g2":[["Trossard","67'"],["Partey","77'"]],"v":"Villa Park"},
+{"s":"2024/25","c":"Premier League","rd":"Matchday 3","d":"2024-08-31","h":true,"o":"Brighton & Hove Albion","ft":[1,1],"g1":[["Havertz","38'"]],"g2":[["João Pedro","58'"]],"v":"Emirates Stadium"},
+{"s":"2024/25","c":"Premier League","rd":"Matchday 4","d":"2024-09-15","h":false,"o":"Tottenham Hotspur","ft":[0,1],"g1":[],"g2":[["Gabriel","64'"]],"v":"Tottenham Hotspur Stadium"},
+{"s":"2024/25","c":"Champions League","rd":"League phase, matchday 1","d":"2024-09-19","h":false,"o":"Atalanta","ft":[0,0],"g1":[],"g2":[],"v":"Stadio di Bergamo"},
+{"s":"2024/25","c":"Premier League","rd":"Matchday 5","d":"2024-09-22","h":false,"o":"Manchester City","ft":[2,2],"g1":[["Haaland","9'"],["Stones","90+8'"]],"g2":[["Calafiori","22'"],["Gabriel","45+1'"]],"v":"City of Manchester Stadium"},
+{"s":"2024/25","c":"EFL Cup","rd":"Third round","d":"2024-09-25","h":true,"o":"Bolton Wanderers","ft":[5,1],"g1":[["Rice","16'"],["Nwaneri","37', 49'"],["Sterling","64'"],["Havertz","77'"]],"g2":[["Collins","53'"]],"v":"Emirates Stadium"},
+{"s":"2024/25","c":"Premier League","rd":"Matchday 6","d":"2024-09-28","h":true,"o":"Leicester City","ft":[4,2],"g1":[["Martinelli","20'"],["Trossard","45+1'"],["Ndidi","90+4' og"],["Havertz","90+9'"]],"g2":[["Justin","47', 63'"]],"v":"Emirates Stadium"},
+{"s":"2024/25","c":"Champions League","rd":"League phase, matchday 2","d":"2024-10-01","h":true,"o":"Paris Saint-Germain","ft":[2,0],"g1":[["Havertz","20'"],["Saka","35'"]],"g2":[],"v":"Emirates Stadium"},
+{"s":"2024/25","c":"Premier League","rd":"Matchday 7","d":"2024-10-05","h":true,"o":"Southampton","ft":[3,1],"g1":[["Havertz","58'"],["Martinelli","68'"],["Saka","88'"]],"g2":[["Archer","55'"]],"v":"Emirates Stadium"},
+{"s":"2024/25","c":"Premier League","rd":"Matchday 8","d":"2024-10-19","h":false,"o":"Bournemouth","ft":[2,0],"g1":[["Christie","70'"],["Kluivert","79' pen"]],"g2":[],"v":"Dean Court"},
+{"s":"2024/25","c":"Champions League","rd":"League phase, matchday 3","d":"2024-10-22","h":true,"o":"Shakhtar Donetsk","ft":[1,0],"g1":[["Riznyk","29' og"]],"g2":[],"v":"Emirates Stadium"},
+{"s":"2024/25","c":"Premier League","rd":"Matchday 9","d":"2024-10-27","h":true,"o":"Liverpool","ft":[2,2],"g1":[["Saka","9'"],["Merino","43'"]],"g2":[["Van Dijk","18'"],["Salah","81'"]],"v":"Emirates Stadium"},
+{"s":"2024/25","c":"EFL Cup","rd":"Fourth round","d":"2024-10-30","h":false,"o":"Preston North End","ft":[0,3],"g1":[],"g2":[["Gabriel Jesus","24'"],["Nwaneri","33'"],["Havertz","57'"]],"v":"Deepdale"},
+{"s":"2024/25","c":"Premier League","rd":"Matchday 10","d":"2024-11-02","h":false,"o":"Newcastle United","ft":[1,0],"g1":[["Isak","12'"]],"g2":[],"v":"St James' Park"},
+{"s":"2024/25","c":"Champions League","rd":"League phase, matchday 4","d":"2024-11-06","h":false,"o":"Inter Milan","ft":[1,0],"g1":[["Çalhanoğlu","45+3' pen"]],"g2":[],"v":"San Siro"},
+{"s":"2024/25","c":"Premier League","rd":"Matchday 11","d":"2024-11-10","h":false,"o":"Chelsea","ft":[1,1],"g1":[["Neto","70'"]],"g2":[["Martinelli","60'"]],"v":"Stamford Bridge"},
+{"s":"2024/25","c":"Premier League","rd":"Matchday 12","d":"2024-11-23","h":true,"o":"Nottingham Forest","ft":[3,0],"g1":[["Saka","15'"],["Partey","52'"],["Nwaneri","86'"]],"g2":[],"v":"Emirates Stadium"},
+{"s":"2024/25","c":"Champions League","rd":"League phase, matchday 5","d":"2024-11-26","h":false,"o":"Sporting CP","ft":[1,5],"g1":[["Inácio","47'"]],"g2":[["Martinelli","7'"],["Havertz","22'"],["Gabriel","45+1'"],["Saka","65' pen"],["Trossard","82'"]],"v":"Estádio José Alvalade"},
+{"s":"2024/25","c":"Premier League","rd":"Matchday 13","d":"2024-11-30","h":false,"o":"West Ham United","ft":[2,5],"g1":[["Wan-Bissaka","38'"],["Emerson","40'"]],"g2":[["Gabriel","10'"],["Trossard","27'"],["Ødegaard","34' pen"],["Havertz","36'"],["Saka","45+5' pen"]],"v":"London Stadium"},
+{"s":"2024/25","c":"Premier League","rd":"Matchday 14","d":"2024-12-04","h":true,"o":"Manchester United","ft":[2,0],"g1":[["Timber","54'"],["Saliba","73'"]],"g2":[],"v":"Emirates Stadium"},
+{"s":"2024/25","c":"Premier League","rd":"Matchday 15","d":"2024-12-08","h":false,"o":"Fulham","ft":[1,1],"g1":[["Jiménez","11'"]],"g2":[["Saliba","52'"]],"v":"Craven Cottage"},
+{"s":"2024/25","c":"Champions League","rd":"League phase, matchday 6","d":"2024-12-11","h":true,"o":"Monaco","ft":[3,0],"g1":[["Saka","34', 78'"],["Havertz","88'"]],"g2":[],"v":"Emirates Stadium"},
+{"s":"2024/25","c":"Premier League","rd":"Matchday 16","d":"2024-12-14","h":true,"o":"Everton","ft":[0,0],"g1":[],"g2":[],"v":"Emirates Stadium"},
+{"s":"2024/25","c":"EFL Cup","rd":"Quarter-final","d":"2024-12-18","h":true,"o":"Crystal Palace","ft":[3,2],"g1":[["Gabriel Jesus","54', 73', 81'"]],"g2":[["Mateta","4'"],["Nketiah","85'"]],"v":"Emirates Stadium"},
+{"s":"2024/25","c":"Premier League","rd":"Matchday 17","d":"2024-12-21","h":false,"o":"Crystal Palace","ft":[1,5],"g1":[["Sarr","11'"]],"g2":[["Gabriel Jesus","6', 14'"],["Havertz","38'"],["Martinelli","60'"],["Rice","84'"]],"v":"Selhurst Park"},
+{"s":"2024/25","c":"Premier League","rd":"Matchday 18","d":"2024-12-27","h":true,"o":"Ipswich Town","ft":[1,0],"g1":[["Havertz","23'"]],"g2":[],"v":"Emirates Stadium"},
+{"s":"2024/25","c":"Premier League","rd":"Matchday 19","d":"2025-01-01","h":false,"o":"Brentford","ft":[1,3],"g1":[["Mbeumo","13'"]],"g2":[["Gabriel Jesus","29'"],["Merino","50'"],["Martinelli","53'"]],"v":"Brentford Community Stadium"},
+{"s":"2024/25","c":"Premier League","rd":"Matchday 20","d":"2025-01-04","h":false,"o":"Brighton & Hove Albion","ft":[1,1],"g1":[["João Pedro","61' pen"]],"g2":[["Nwaneri","16'"]],"v":"Falmer Stadium"},
+{"s":"2024/25","c":"EFL Cup","rd":"Semi-final, first leg","d":"2025-01-07","h":true,"o":"Newcastle United","ft":[0,2],"g1":[],"g2":[["Isak","37'"],["Gordon","51'"]],"v":"Emirates Stadium"},
+{"s":"2024/25","c":"FA Cup","rd":"Third round","d":"2025-01-12","h":true,"o":"Manchester United","ft":[1,1],"g1":[["Gabriel","63'"]],"g2":[["Fernandes","52'"]],"v":"Emirates Stadium","aet":1,"pen":[3,5]},
+{"s":"2024/25","c":"Premier League","rd":"Matchday 21","d":"2025-01-15","h":true,"o":"Tottenham Hotspur","ft":[2,1],"g1":[["Solanke","40' og"],["Trossard","44'"]],"g2":[["Son Heung-min","25'"]],"v":"Emirates Stadium"},
+{"s":"2024/25","c":"Premier League","rd":"Matchday 22","d":"2025-01-18","h":true,"o":"Aston Villa","ft":[2,2],"g1":[["Martinelli","35'"],["Havertz","55'"]],"g2":[["Tielemans","60'"],["Watkins","68'"]],"v":"Emirates Stadium"},
+{"s":"2024/25","c":"Champions League","rd":"League phase, matchday 7","d":"2025-01-22","h":true,"o":"Dinamo Zagreb","ft":[3,0],"g1":[["Rice","2'"],["Havertz","66'"],["Ødegaard","90+1'"]],"g2":[],"v":"Emirates Stadium"},
+{"s":"2024/25","c":"Premier League","rd":"Matchday 23","d":"2025-01-25","h":false,"o":"Wolverhampton Wanderers","ft":[0,1],"g1":[],"g2":[["Calafiori","74'"]],"v":"Molineux Stadium"},
+{"s":"2024/25","c":"Champions League","rd":"League phase, matchday 8","d":"2025-01-29","h":false,"o":"Girona","ft":[1,2],"g1":[["Danjuma","28'"]],"g2":[["Jorginho","38' pen"],["Nwaneri","42'"]],"v":"Montilivi"},
+{"s":"2024/25","c":"Premier League","rd":"Matchday 24","d":"2025-02-02","h":true,"o":"Manchester City","ft":[5,1],"g1":[["Ødegaard","2'"],["Partey","56'"],["Lewis-Skelly","62'"],["Havertz","76'"],["Nwaneri","90+3'"]],"g2":[["Haaland","55'"]],"v":"Emirates Stadium"},
+{"s":"2024/25","c":"EFL Cup","rd":"Semi-final, second leg","d":"2025-02-05","h":false,"o":"Newcastle United","ft":[2,0],"g1":[["Murphy","19'"],["Gordon","52'"]],"g2":[],"v":"St James' Park"},
+{"s":"2024/25","c":"Premier League","rd":"Matchday 25","d":"2025-02-15","h":false,"o":"Leicester City","ft":[0,2],"g1":[],"g2":[["Merino","81', 87'"]],"v":"King Power Stadium"},
+{"s":"2024/25","c":"Premier League","rd":"Matchday 26","d":"2025-02-22","h":true,"o":"West Ham United","ft":[0,1],"g1":[],"g2":[["Bowen","44'"]],"v":"Emirates Stadium"},
+{"s":"2024/25","c":"Premier League","rd":"Matchday 27","d":"2025-02-26","h":false,"o":"Nottingham Forest","ft":[0,0],"g1":[],"g2":[],"v":"City Ground"},
+{"s":"2024/25","c":"Champions League","rd":"Round of 16, first leg","d":"2025-03-04","h":false,"o":"PSV Eindhoven","ft":[1,7],"g1":[["Lang","43' pen"]],"g2":[["Timber","18'"],["Nwaneri","21'"],["Merino","31'"],["Ødegaard","47', 73'"],["Trossard","48'"],["Calafiori","85'"]],"v":"Philips Stadion"},
+{"s":"2024/25","c":"Premier League","rd":"Matchday 28","d":"2025-03-09","h":false,"o":"Manchester United","ft":[1,1],"g1":[["Fernandes","45+2'"]],"g2":[["Rice","74'"]],"v":"Old Trafford"},
+{"s":"2024/25","c":"Champions League","rd":"Round of 16, second leg","d":"2025-03-12","h":true,"o":"PSV Eindhoven","ft":[2,2],"g1":[["Zinchenko","6'"],["Rice","37'"]],"g2":[["Perišić","18'"],["Driouech","70'"]],"v":"Emirates Stadium"},
+{"s":"2024/25","c":"Premier League","rd":"Matchday 29","d":"2025-03-16","h":true,"o":"Chelsea","ft":[1,0],"g1":[["Merino","20'"]],"g2":[],"v":"Emirates Stadium"},
+{"s":"2024/25","c":"Premier League","rd":"Matchday 30","d":"2025-04-01","h":true,"o":"Fulham","ft":[2,1],"g1":[["Merino","37'"],["Saka","73'"]],"g2":[["Muniz","90+4'"]],"v":"Emirates Stadium"},
+{"s":"2024/25","c":"Premier League","rd":"Matchday 31","d":"2025-04-05","h":false,"o":"Everton","ft":[1,1],"g1":[["Ndiaye","49' pen"]],"g2":[["Trossard","34'"]],"v":"Goodison Park"},
+{"s":"2024/25","c":"Champions League","rd":"Quarter-final, first leg","d":"2025-04-08","h":true,"o":"Real Madrid","ft":[3,0],"g1":[["Rice","58', 70'"],["Merino","75'"]],"g2":[],"v":"Emirates Stadium"},
+{"s":"2024/25","c":"Premier League","rd":"Matchday 32","d":"2025-04-12","h":true,"o":"Brentford","ft":[1,1],"g1":[["Partey","61'"]],"g2":[["Wissa","74'"]],"v":"Emirates Stadium"},
+{"s":"2024/25","c":"Champions League","rd":"Quarter-final, second leg","d":"2025-04-16","h":false,"o":"Real Madrid","ft":[1,2],"g1":[["Vinícius","67'"]],"g2":[["Saka","65'"],["Martinelli","90+3'"]],"v":"Santiago Bernabéu"},
+{"s":"2024/25","c":"Premier League","rd":"Matchday 33","d":"2025-04-20","h":false,"o":"Ipswich Town","ft":[0,4],"g1":[],"g2":[["Trossard","14', 69'"],["Martinelli","28'"],["Nwaneri","88'"]],"v":"Portman Road"},
+{"s":"2024/25","c":"Premier League","rd":"Matchday 34","d":"2025-04-23","h":true,"o":"Crystal Palace","ft":[2,2],"g1":[["Kiwior","3'"],["Trossard","42'"]],"g2":[["Eze","27'"],["Mateta","83'"]],"v":"Emirates Stadium"},
+{"s":"2024/25","c":"Champions League","rd":"Semi-final, first leg","d":"2025-04-29","h":true,"o":"Paris Saint-Germain","ft":[0,1],"g1":[],"g2":[["Dembélé","4'"]],"v":"Emirates Stadium"},
+{"s":"2024/25","c":"Premier League","rd":"Matchday 35","d":"2025-05-03","h":true,"o":"Bournemouth","ft":[1,2],"g1":[["Rice","34'"]],"g2":[["Evanilson","75'"],["Huijsen","67'"]],"v":"Emirates Stadium"},
+{"s":"2024/25","c":"Champions League","rd":"Semi-final, second leg","d":"2025-05-07","h":false,"o":"Paris Saint-Germain","ft":[2,1],"g1":[["Fabián","27'"],["Hakimi","72'"]],"g2":[["Saka","76'"]],"v":"Parc des Princes"},
+{"s":"2024/25","c":"Premier League","rd":"Matchday 36","d":"2025-05-11","h":false,"o":"Liverpool","ft":[2,2],"g1":[["Gakpo","20'"],["Díaz","21'"]],"g2":[["Merino","70'"],["Martinelli","47'"]],"v":"Anfield"},
+{"s":"2024/25","c":"Premier League","rd":"Matchday 37","d":"2025-05-18","h":true,"o":"Newcastle United","ft":[1,0],"g1":[["Rice","55'"]],"g2":[],"v":"Emirates Stadium"},
+{"s":"2024/25","c":"Premier League","rd":"Matchday 38","d":"2025-05-25","h":false,"o":"Southampton","ft":[1,2],"g1":[["Stewart","56'"]],"g2":[["Tierney","43'"],["Ødegaard","90'"]],"v":"St Mary's Stadium"},
+{"s":"2025/26","c":"Friendly","rd":"Singapore Festival of Football","d":"2025-07-23","h":true,"o":"Milan","ft":[1,0],"g1":[["Saka","53'"]],"g2":[],"v":"National Stadium","pen":[5,6]},
+{"s":"2025/26","c":"Friendly","rd":"Singapore Festival of Football","d":"2025-07-27","h":true,"o":"Newcastle United","ft":[3,2],"g1":[["Merino","33'"],["A. Murphy","35' og"],["Ødegaard","84' pen"]],"g2":[["Elanga","6'"],["J. Murphy","58'"]],"v":"National Stadium"},
+{"s":"2025/26","c":"Friendly","rd":"Hong Kong friendly","d":"2025-07-31","h":true,"o":"Tottenham Hotspur","ft":[0,1],"g1":[],"g2":[["Sarr","45'"]],"v":"Kai Tak Sports Park"},
+{"s":"2025/26","c":"Friendly","rd":"Friendly","d":"2025-08-06","h":true,"o":"Villarreal","ft":[2,3],"g1":[["Nørgaard","36'"],["Ødegaard","76' pen"]],"g2":[["Pépé","16'"],["Etta Eyong","33'"],["Danjuma","68'"]],"v":"Emirates Stadium","pen":[3,4]},
+{"s":"2025/26","c":"Friendly","rd":"Emirates Cup","d":"2025-08-09","h":true,"o":"Athletic Bilbao","ft":[3,0],"g1":[["Gyökeres","35'"],["Saka","37'"],["Havertz","82'"]],"g2":[],"v":"Emirates Stadium","pen":[6,5]},
+{"s":"2025/26","c":"Premier League","rd":"Matchday 1","d":"2025-08-17","h":false,"o":"Manchester United","ft":[0,1],"g1":[],"g2":[["Calafiori","13'"]],"v":"Old Trafford"},
+{"s":"2025/26","c":"Premier League","rd":"Matchday 2","d":"2025-08-23","h":true,"o":"Leeds United","ft":[5,0],"g1":[["Timber","34', 56'"],["Saka","45+1'"],["Gyökeres","48', 90+5' pen"]],"g2":[],"v":"Emirates Stadium"},
+{"s":"2025/26","c":"Premier League","rd":"Matchday 3","d":"2025-08-31","h":false,"o":"Liverpool","ft":[1,0],"g1":[["Szoboszlai","83'"]],"g2":[],"v":"Anfield"},
+{"s":"2025/26","c":"Premier League","rd":"Matchday 4","d":"2025-09-13","h":true,"o":"Nottingham Forest","ft":[3,0],"g1":[["Zubimendi","32', 79'"],["Gyökeres","46'"]],"g2":[],"v":"Emirates Stadium"},
+{"s":"2025/26","c":"Champions League","rd":"League phase, matchday 1","d":"2025-09-16","h":false,"o":"Athletic Bilbao","ft":[0,2],"g1":[],"g2":[["Martinelli","72'"],["Trossard","87'"]],"v":"San Mamés"},
+{"s":"2025/26","c":"Premier League","rd":"Matchday 5","d":"2025-09-21","h":true,"o":"Manchester City","ft":[1,1],"g1":[["Martinelli","90+3'"]],"g2":[["Haaland","9'"]],"v":"Emirates Stadium"},
+{"s":"2025/26","c":"EFL Cup","rd":"Third round","d":"2025-09-24","h":false,"o":"Port Vale","ft":[0,2],"g1":[],"g2":[["Eze","8'"],["Trossard","86'"]],"v":"Vale Park"},
+{"s":"2025/26","c":"Premier League","rd":"Matchday 6","d":"2025-09-28","h":false,"o":"Newcastle United","ft":[1,2],"g1":[["Woltemade","34'"]],"g2":[["Merino","84'"],["Gabriel","90+6'"]],"v":"St James' Park"},
+{"s":"2025/26","c":"Champions League","rd":"League phase, matchday 2","d":"2025-10-01","h":true,"o":"Olympiacos","ft":[2,0],"g1":[["Martinelli","12'"],["Saka","90+2'"]],"g2":[],"v":"Emirates Stadium"},
+{"s":"2025/26","c":"Premier League","rd":"Matchday 7","d":"2025-10-04","h":true,"o":"West Ham United","ft":[2,0],"g1":[["Rice","38'"],["Saka","67' pen"]],"g2":[],"v":"Emirates Stadium"},
+{"s":"2025/26","c":"Premier League","rd":"Matchday 8","d":"2025-10-18","h":false,"o":"Fulham","ft":[0,1],"g1":[],"g2":[["Trossard","58'"]],"v":"Craven Cottage"},
+{"s":"2025/26","c":"Champions League","rd":"League phase, matchday 3","d":"2025-10-21","h":true,"o":"Atlético Madrid","ft":[4,0],"g1":[["Gabriel","57'"],["Martinelli","64'"],["Gyökeres","67', 70'"]],"g2":[],"v":"Emirates Stadium"},
+{"s":"2025/26","c":"Premier League","rd":"Matchday 9","d":"2025-10-26","h":true,"o":"Crystal Palace","ft":[1,0],"g1":[["Eze","39'"]],"g2":[],"v":"Emirates Stadium"},
+{"s":"2025/26","c":"EFL Cup","rd":"Fourth round","d":"2025-10-29","h":true,"o":"Brighton & Hove Albion","ft":[2,0],"g1":[["Nwaneri","57'"],["Saka","76'"]],"g2":[],"v":"Emirates Stadium"},
+{"s":"2025/26","c":"Premier League","rd":"Matchday 10","d":"2025-11-01","h":false,"o":"Burnley","ft":[0,2],"g1":[],"g2":[["Gyökeres","14'"],["Rice","35'"]],"v":"Turf Moor"},
+{"s":"2025/26","c":"Champions League","rd":"League phase, matchday 4","d":"2025-11-04","h":false,"o":"Slavia Prague","ft":[0,3],"g1":[],"g2":[["Saka","32' pen"],["Merino","46', 68'"]],"v":"Fortuna Arena"},
+{"s":"2025/26","c":"Premier League","rd":"Matchday 11","d":"2025-11-08","h":false,"o":"Sunderland","ft":[2,2],"g1":[["Ballard","36'"],["Brobbey","90+4'"]],"g2":[["Saka","54'"],["Trossard","74'"]],"v":"Stadium of Light"},
+{"s":"2025/26","c":"Premier League","rd":"Matchday 12","d":"2025-11-23","h":true,"o":"Tottenham Hotspur","ft":[4,1],"g1":[["Trossard","36'"],["Eze","41', 46', 76'"]],"g2":[["Richarlison","55'"]],"v":"Emirates Stadium"},
+{"s":"2025/26","c":"Champions League","rd":"League phase, matchday 5","d":"2025-11-26","h":true,"o":"Bayern Munich","ft":[3,1],"g1":[["Timber","22'"],["Madueke","69'"],["Martinelli","77'"]],"g2":[["Karl","32'"]],"v":"Emirates Stadium"},
+{"s":"2025/26","c":"Premier League","rd":"Matchday 13","d":"2025-11-30","h":false,"o":"Chelsea","ft":[1,1],"g1":[["Chalobah","48'"]],"g2":[["Merino","59'"]],"v":"Stamford Bridge"},
+{"s":"2025/26","c":"Premier League","rd":"Matchday 14","d":"2025-12-03","h":true,"o":"Brentford","ft":[2,0],"g1":[["Merino","11'"],["Saka","90+1'"]],"g2":[],"v":"Emirates Stadium"},
+{"s":"2025/26","c":"Premier League","rd":"Matchday 15","d":"2025-12-06","h":false,"o":"Aston Villa","ft":[2,1],"g1":[["Cash","36'"],["Buendía","90+5'"]],"g2":[["Trossard","52'"]],"v":"Villa Park"},
+{"s":"2025/26","c":"Champions League","rd":"League phase, matchday 6","d":"2025-12-10","h":false,"o":"Club Brugge","ft":[0,3],"g1":[],"g2":[["Madueke","25', 47'"],["Martinelli","56'"]],"v":"Jan Breydel Stadium"},
+{"s":"2025/26","c":"Premier League","rd":"Matchday 16","d":"2025-12-13","h":true,"o":"Wolverhampton Wanderers","ft":[2,1],"g1":[["Johnstone","70' og"],["Mosquera","90+4' og"]],"g2":[["Arokodare","90'"]],"v":"Emirates Stadium"},
+{"s":"2025/26","c":"Premier League","rd":"Matchday 17","d":"2025-12-20","h":false,"o":"Everton","ft":[0,1],"g1":[],"g2":[["Gyökeres","27' pen"]],"v":"Hill Dickinson Stadium"},
+{"s":"2025/26","c":"EFL Cup","rd":"Quarter-final","d":"2025-12-23","h":true,"o":"Crystal Palace","ft":[1,1],"g1":[["Lacroix","80' og"]],"g2":[["Guéhi","90+5'"]],"v":"Emirates Stadium","pen":[8,7]},
+{"s":"2025/26","c":"Premier League","rd":"Matchday 18","d":"2025-12-27","h":true,"o":"Brighton & Hove Albion","ft":[2,1],"g1":[["Ødegaard","14'"],["Rutter","52' og"]],"g2":[["Gómez","64'"]],"v":"Emirates Stadium"},
+{"s":"2025/26","c":"Premier League","rd":"Matchday 19","d":"2025-12-30","h":true,"o":"Aston Villa","ft":[4,1],"g1":[["Gabriel","48'"],["Zubimendi","52'"],["Trossard","69'"],["Gabriel Jesus","78'"]],"g2":[["Watkins","90+4'"]],"v":"Emirates Stadium"},
+{"s":"2025/26","c":"Premier League","rd":"Matchday 20","d":"2026-01-03","h":false,"o":"Bournemouth","ft":[2,3],"g1":[["Evanilson","10'"],["Kroupi","76'"]],"g2":[["Gabriel","16'"],["Rice","54', 71'"]],"v":"Dean Court"},
+{"s":"2025/26","c":"Premier League","rd":"Matchday 21","d":"2026-01-08","h":true,"o":"Liverpool","ft":[0,0],"g1":[],"g2":[],"v":"Emirates Stadium"},
+{"s":"2025/26","c":"FA Cup","rd":"Third round","d":"2026-01-11","h":false,"o":"Portsmouth","ft":[1,4],"g1":[["Bishop","3'"]],"g2":[["Dozzell","8' og"],["Martinelli","25', 51', 72'"]],"v":"Fratton Park"},
+{"s":"2025/26","c":"EFL Cup","rd":"Semi-final, first leg","d":"2026-01-14","h":false,"o":"Chelsea","ft":[2,3],"g1":[["Garnacho","57', 83'"]],"g2":[["White","7'"],["Gyökeres","49'"],["Zubimendi","71'"]],"v":"Stamford Bridge"},
+{"s":"2025/26","c":"Premier League","rd":"Matchday 22","d":"2026-01-17","h":false,"o":"Nottingham Forest","ft":[0,0],"g1":[],"g2":[],"v":"City Ground"},
+{"s":"2025/26","c":"Champions League","rd":"League phase, matchday 7","d":"2026-01-20","h":false,"o":"Inter Milan","ft":[1,3],"g1":[["Sučić","18'"]],"g2":[["Gabriel Jesus","10', 31'"],["Gyökeres","84'"]],"v":"San Siro"},
+{"s":"2025/26","c":"Premier League","rd":"Matchday 23","d":"2026-01-25","h":true,"o":"Manchester United","ft":[2,3],"g1":[["Martínez","29' og"],["Merino","84'"]],"g2":[["Mbeumo","37'"],["Dorgu","50'"],["Cunha","87'"]],"v":"Emirates Stadium"},
+{"s":"2025/26","c":"Champions League","rd":"League phase, matchday 8","d":"2026-01-28","h":true,"o":"Kairat","ft":[3,2],"g1":[["Gyökeres","3'"],["Havertz","15'"],["Martinelli","36'"]],"g2":[["Jorginho","7' pen"],["Ricardinho","90+4'"]],"v":"Emirates Stadium"},
+{"s":"2025/26","c":"Premier League","rd":"Matchday 24","d":"2026-01-31","h":false,"o":"Leeds United","ft":[0,4],"g1":[],"g2":[["Zubimendi","27'"],["Madueke","38'"],["Gyökeres","69'"],["Gabriel Jesus","86'"]],"v":"Elland Road"},
+{"s":"2025/26","c":"EFL Cup","rd":"Semi-final, second leg","d":"2026-02-03","h":true,"o":"Chelsea","ft":[1,0],"g1":[["Havertz","90+7'"]],"g2":[],"v":"Emirates Stadium"},
+{"s":"2025/26","c":"Premier League","rd":"Matchday 25","d":"2026-02-07","h":true,"o":"Sunderland","ft":[3,0],"g1":[["Zubimendi","42'"],["Gyökeres","66', 90+3'"]],"g2":[],"v":"Emirates Stadium"},
+{"s":"2025/26","c":"Premier League","rd":"Matchday 26","d":"2026-02-12","h":false,"o":"Brentford","ft":[1,1],"g1":[["Lewis-Potter","71'"]],"g2":[["Madueke","61'"]],"v":"Brentford Community Stadium"},
+{"s":"2025/26","c":"FA Cup","rd":"Fourth round","d":"2026-02-15","h":true,"o":"Wigan Athletic","ft":[4,0],"g1":[["Madueke","11'"],["Martinelli","18'"],["Hunt","23' og"],["Gabriel Jesus","27'"]],"g2":[],"v":"Emirates Stadium"},
+{"s":"2025/26","c":"Premier League","rd":"Matchday 31","d":"2026-02-18","h":false,"o":"Wolverhampton Wanderers","ft":[2,2],"g1":[["H. Bueno","61'"],["Edozie","90+4'"]],"g2":[["Saka","5'"],["Hincapié","56'"]],"v":"Molineux Stadium"},
+{"s":"2025/26","c":"Premier League","rd":"Matchday 27","d":"2026-02-22","h":false,"o":"Tottenham Hotspur","ft":[1,4],"g1":[["Kolo Muani","34'"]],"g2":[["Eze","32', 61'"],["Gyökeres","47', 90+4'"]],"v":"Tottenham Hotspur Stadium"},
+{"s":"2025/26","c":"Premier League","rd":"Matchday 28","d":"2026-03-01","h":true,"o":"Chelsea","ft":[2,1],"g1":[["Saliba","21'"],["Timber","66'"]],"g2":[["Hincapié","45+2' og"]],"v":"Emirates Stadium"},
+{"s":"2025/26","c":"Premier League","rd":"Matchday 29","d":"2026-03-04","h":false,"o":"Brighton & Hove Albion","ft":[0,1],"g1":[],"g2":[["Saka","9'"]],"v":"Falmer Stadium"},
+{"s":"2025/26","c":"FA Cup","rd":"Fifth round","d":"2026-03-07","h":false,"o":"Mansfield Town","ft":[1,2],"g1":[["Evans","50'"]],"g2":[["Madueke","41'"],["Eze","66'"]],"v":"Field Mill"},
+{"s":"2025/26","c":"Champions League","rd":"Round of 16, first leg","d":"2026-03-11","h":false,"o":"Bayer Leverkusen","ft":[1,1],"g1":[["Andrich","46'"]],"g2":[["Havertz","89' pen"]],"v":"BayArena"},
+{"s":"2025/26","c":"Premier League","rd":"Matchday 30","d":"2026-03-14","h":true,"o":"Everton","ft":[2,0],"g1":[["Gyökeres","89'"],["Dowman","90+7'"]],"g2":[],"v":"Emirates Stadium"},
+{"s":"2025/26","c":"Champions League","rd":"Round of 16, second leg","d":"2026-03-17","h":true,"o":"Bayer Leverkusen","ft":[2,0],"g1":[["Eze","36'"],["Rice","63'"]],"g2":[],"v":"Emirates Stadium"},
+{"s":"2025/26","c":"EFL Cup","rd":"Final","d":"2026-03-22","h":true,"o":"Manchester City","ft":[0,2],"g1":[],"g2":[["O'Reilly","60', 64'"]],"v":"Wembley Stadium"},
+{"s":"2025/26","c":"FA Cup","rd":"Quarter-final","d":"2026-04-04","h":false,"o":"Southampton","ft":[2,1],"g1":[["Stewart","35'"],["Charles","85'"]],"g2":[["Gyökeres","68'"]],"v":"St Mary's Stadium"},
+{"s":"2025/26","c":"Champions League","rd":"Quarter-final, first leg","d":"2026-04-07","h":false,"o":"Sporting CP","ft":[0,1],"g1":[],"g2":[["Havertz","90+1'"]],"v":"Estádio José Alvalade"},
+{"s":"2025/26","c":"Premier League","rd":"Matchday 32","d":"2026-04-11","h":true,"o":"Bournemouth","ft":[1,2],"g1":[["Gyökeres","35' pen"]],"g2":[["Kroupi","17'"],["Scott","74'"]],"v":"Emirates Stadium"},
+{"s":"2025/26","c":"Champions League","rd":"Quarter-final, second leg","d":"2026-04-15","h":true,"o":"Sporting CP","ft":[0,0],"g1":[],"g2":[],"v":"Emirates Stadium"},
+{"s":"2025/26","c":"Premier League","rd":"Matchday 33","d":"2026-04-19","h":false,"o":"Manchester City","ft":[2,1],"g1":[["Cherki","16'"],["Haaland","65'"]],"g2":[["Havertz","18'"]],"v":"City of Manchester Stadium"},
+{"s":"2025/26","c":"Premier League","rd":"Matchday 34","d":"2026-04-25","h":true,"o":"Newcastle United","ft":[1,0],"g1":[["Eze","9'"]],"g2":[],"v":"Emirates Stadium"},
+{"s":"2025/26","c":"Champions League","rd":"Semi-final, first leg","d":"2026-04-29","h":false,"o":"Atlético Madrid","ft":[1,1],"g1":[["Alvarez","56' pen"]],"g2":[["Gyökeres","44' pen"]],"v":"Metropolitano Stadium"},
+{"s":"2025/26","c":"Premier League","rd":"Matchday 35","d":"2026-05-02","h":true,"o":"Fulham","ft":[3,0],"g1":[["Gyökeres","9', 45+4'"],["Saka","40'"]],"g2":[],"v":"Emirates Stadium"},
+{"s":"2025/26","c":"Champions League","rd":"Semi-final, second leg","d":"2026-05-05","h":true,"o":"Atlético Madrid","ft":[1,0],"g1":[["Saka","44'"]],"g2":[],"v":"Emirates Stadium"},
+{"s":"2025/26","c":"Premier League","rd":"Matchday 36","d":"2026-05-10","h":false,"o":"West Ham United","ft":[0,1],"g1":[],"g2":[["Trossard","83'"]],"v":"London Stadium"},
+{"s":"2025/26","c":"Premier League","rd":"Matchday 37","d":"2026-05-18","h":true,"o":"Burnley","ft":[1,0],"g1":[["Havertz","37'"]],"g2":[],"v":"Emirates Stadium"},
+{"s":"2025/26","c":"Premier League","rd":"Matchday 38","d":"2026-05-24","h":false,"o":"Crystal Palace","ft":[1,2],"g1":[["Mateta","89'"]],"g2":[["Gabriel Jesus","42'"],["Madueke","48'"]],"v":"Selhurst Park"},
+{"s":"2025/26","c":"Champions League","rd":"Final","d":"2026-05-30","h":false,"o":"Paris Saint-Germain","ft":[1,1],"g1":[["Dembélé","65' pen"]],"g2":[["Havertz","6'"]],"v":"Puskás Aréna","aet":1,"pen":[4,3]},
+{"s":"2026/27","c":"Friendly","rd":"Friendly","d":"2026-08-01","h":false,"o":"Girona","ft":[1,4],"g1":[["Martínez","50'"]],"g2":[["Havertz","16'"],["Tzolis","30'"],["Dowman","53'"],["Gabriel Jesus","55'"]],"v":"Estadi Montilivi"},
+{"s":"2026/27","c":"Friendly","rd":"Friendly","d":"2026-08-05","h":true,"o":"Real Betis","ft":[1,3],"g1":[["Hincapié","32'"]],"g2":[["Riquelme","9'"],["Deossa","26'"],["Fornals","43'"]],"v":"Aviva Stadium"},
+{"s":"2026/27","c":"Friendly","rd":"Emirates Cup","d":"2026-08-09","h":true,"o":"Borussia Dortmund","ft":[2,3],"g1":[["Nwaneri","54'"],["Gyökeres","69' pen"]],"g2":[["Inácio","7'"],["Karetsas","29'"],["Gadou","58'"]],"v":"Emirates Stadium","pen":[5,4]},
+{"s":"2026/27","c":"Friendly","rd":"Friendly","d":"2026-08-12","h":true,"o":"Como","ft":[1,1],"g1":[["Lewis-Skelly","33'"]],"g2":[["Baturina","43'"]],"v":"Emirates Stadium","pen":[4,3]},
+{"s":"2026/27","c":"Community Shield","rd":"Final","d":"2026-08-16","h":true,"o":"Manchester City","ft":[3,0],"g1":[["Calafiori","1'"],["Havertz","28'"],["Ødegaard","48'"]],"g2":[],"v":"Millennium Stadium"},
+{"s":"2026/27","c":"Premier League","rd":"Matchday 1","d":"2026-08-21","h":true,"o":"Coventry City","ft":[3,0],"g1":[["Havertz","15'"],["Saka","23'"],["Ødegaard","49'"]],"g2":[],"v":"Emirates Stadium"},
+{"s":"2026/27","c":"Premier League","rd":"Matchday 2","d":"2026-08-31","h":false,"o":"Aston Villa","ft":[0,1],"g1":[],"g2":[["Saka","59'"]],"v":"Villa Park"},
+{"s":"2026/27","c":"Premier League","rd":"Matchday 3","d":"2026-09-06","h":true,"o":"Chelsea","ft":[2,1],"g1":[["Havertz","25'"],["Ødegaard","50'"]],"g2":[["Rogers","2'"]],"v":"Emirates Stadium"},
+{"s":"2026/27","c":"Champions League","rd":"League phase, matchday 1","d":"2026-09-09","h":false,"o":"Napoli","ft":[0,1],"g1":[],"g2":[["Ødegaard","75'"]],"v":"Stadio Diego Armando Maradona"},
+{"s":"2026/27","c":"Premier League","rd":"Matchday 4","d":"2026-09-12","h":false,"o":"Sunderland","ft":[0,2],"g1":[],"g2":[["Bruno Guimarães","58'"],["Saka","90+7' pen"]],"v":"Stadium of Light"},
+{"s":"2026/27","c":"EFL Cup","rd":"Third round","d":"2026-09-15","h":false,"o":"Ipswich Town","ft":[2,4],"g1":[["Mehmeti","62'"],["Akpom","90+1'"]],"g2":[["Dowman","7', 47'"],["Madueke","16'"],["Merino","58'"]],"v":"Portman Road"},
+{"s":"2026/27","c":"Premier League","rd":"Matchday 5","d":"2026-09-19","h":false,"o":"Brighton & Hove Albion","ft":[3,0],"g1":[["Groß","31'"],["Kostoulas","45'"],["Andrés","57'"]],"g2":[],"v":"Falmer Stadium"},
+{"s":"2026/27","c":"Premier League","rd":"Matchday 6","d":"2026-10-10","h":true,"o":"Leeds United","ft":[2,1],"g1":[["Calafiori","62'"],["Bruno Guimarães","70'"]],"g2":[["Justin","55'"]],"v":"Emirates Stadium"},
+{"s":"2026/27","c":"Champions League","rd":"League phase, matchday 2","d":"2026-10-13","h":true,"o":"Lille","ft":[3,0],"g1":[["Timber","64'"],["Eze","67'"],["Saka","71'"]],"g2":[],"v":"Emirates Stadium"},
+{"s":"2026/27","c":"Premier League","rd":"Matchday 7","d":"2026-10-18","h":false,"o":"Nottingham Forest","ft":[0,1],"g1":[],"g2":[["Madueke","80'"]],"v":"City Ground"},
+{"s":"2026/27","c":"Champions League","rd":"League phase, matchday 3","d":"2026-10-21","h":false,"o":"Bayern Munich","ft":[2,2],"g1":[["Davies","35'"],["Kane","61' pen"]],"g2":[["Eze","25'"],["Rice","82'"]],"v":"Allianz Arena"},
+{"s":"2026/27","c":"Premier League","rd":"Matchday 8","d":"2026-10-24","h":true,"o":"Everton","ft":[2,0],"g1":[["Konsa","7'"],["Gabriel","68'"]],"g2":[],"v":"Emirates Stadium"},
+{"s":"2026/27","c":"EFL Cup","rd":"Fourth round","d":"2026-10-27","h":false,"o":"Fleetwood Town","ft":[1,1],"g1":[["Loupalo-Bi","21'"]],"g2":[["Gyökeres","50'"]],"v":"Highbury Stadium","pen":[5,3]},
+{"s":"2026/27","c":"Premier League","rd":"Matchday 9","d":"2026-11-01","h":false,"o":"Liverpool","ft":[0,1],"g1":[],"g2":[["Havertz","16'"]],"v":"Anfield"},
+{"s":"2026/27","c":"Champions League","rd":"League phase, matchday 4","d":"2026-11-04","h":false,"o":"Slavia Prague","ft":[1,2],"g1":[["Nowak","90'"]],"g2":[["Madueke","9'"],["Gyökeres","38'"]],"v":"Fortuna Arena"},
+{"s":"2026/27","c":"Premier League","rd":"Matchday 10","d":"2026-11-07","h":true,"o":"Hull City","ft":[1,0],"g1":[["Ødegaard","72'"]],"g2":[],"v":"Emirates Stadium"},
+{"s":"2026/27","c":"Premier League","rd":"Matchday 11","d":"2026-11-21","h":false,"o":"Newcastle United","ft":[2,2],"g1":[["Barnes","49'"],["Thiaw","62'"]],"g2":[["Eze","33'"],["Madueke","78'"]],"v":"St James' Park"},
+{"s":"2026/27","c":"Champions League","rd":"League phase, matchday 5","d":"2026-11-24","h":true,"o":"Borussia Dortmund","ft":[1,1],"g1":[["Gyökeres","10'"]],"g2":[["Beier","55'"]],"v":"Emirates Stadium"},
+{"s":"2026/27","c":"Premier League","rd":"Matchday 12","d":"2026-11-29","h":true,"o":"Manchester City","ft":[2,2],"g1":[["Havertz","40'"],["Timber","83'"]],"g2":[["Fernández","48'"],["Haaland","34'"]],"v":"Emirates Stadium"},
+{"s":"2026/27","c":"Premier League","rd":"Matchday 13","d":"2026-12-02","h":false,"o":"Brentford","ft":[1,1],"g1":[["Ouattara","88'"]],"g2":[["Eze","29'"]],"v":"Brentford Community Stadium"},
+{"s":"2026/27","c":"Premier League","rd":"Matchday 14","d":"2026-12-06","h":false,"o":"Tottenham Hotspur","ft":[1,1],"g1":[["Kudus","37'"]],"g2":[["Gabriel","74'"]],"v":"Tottenham Hotspur Stadium"}
+];/*END*/
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const norm=s=>s.normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().replace(/ø/g,'o').replace(/[^a-z' -]/g,' ').trim();
+const MON=['January','February','March','April','May','June','July','August','September','October','November','December'];
+const fmtDate=d=>{const[y,m,dd]=d.split('-').map(Number);const w=new Date(y,m-1,dd).toLocaleDateString('en-GB',{weekday:'long'});return `${w} ${dd} ${MON[m-1]} ${y}`};
+const key=m=>m.d+'|'+m.o;
+const COMPS=['Premier League','Champions League','FA Cup','EFL Cup','Community Shield','Friendly'];
+const SEASONS=[...new Set(MATCHES.map(m=>m.s))];
+
+const store={get(k,f){try{const v=localStorage.getItem('gmt_'+k);return v?JSON.parse(v):f}catch{return f}},set(k,v){try{localStorage.setItem('gmt_'+k,JSON.stringify(v))}catch{}}};
+let st=store.get('stats',{pts:0,played:0,exact:0,streak:0,best:0});
+let hist=store.get('hist',[]);
+let filt=store.get('filt',{s:SEASONS,c:COMPS.filter(c=>c!=='Friendly')});
+let deck=store.get('deck',[]);
+let cur=null,answered=false,hinted=false;
+
+function pool(){return MATCHES.filter(m=>filt.s.includes(m.s)&&filt.c.includes(m.c))}
+function drawFilters(){
+ $('fSeason').innerHTML=SEASONS.map(s=>`<label><input type="checkbox" value="${esc(s)}" ${filt.s.includes(s)?'checked':''}>${esc(s)}</label>`).join('');
+ const present=COMPS.filter(c=>MATCHES.some(m=>m.c===c));
+ $('fComp').innerHTML=present.map(c=>`<label><input type="checkbox" value="${esc(c)}" ${filt.c.includes(c)?'checked':''}>${esc(c)}</label>`).join('');
+ $('pool').textContent=`${pool().length} matches in the pot.`;
+}
+function onFilter(){
+ filt={s:[...$('fSeason').querySelectorAll('input:checked')].map(i=>i.value),c:[...$('fComp').querySelectorAll('input:checked')].map(i=>i.value)};
+ store.set('filt',filt);deck=[];store.set('deck',deck);
+ $('pool').textContent=`${pool().length} matches in the pot.`;
+ if(!answered)next();
+}
+function next(){
+ const p=pool();
+ if(!p.length){cur=null;$('meta').innerHTML='<span class="chip">Pick at least one season and competition below</span>';$('t1').textContent=$('t2').textContent='';return}
+ const ok=new Set(p.map(key));
+ deck=deck.filter(k=>ok.has(k));
+ if(!deck.length){deck=p.map(key);for(let i=deck.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[deck[i],deck[j]]=[deck[j],deck[i]]}}
+ const k=deck.pop();store.set('deck',deck);
+ cur=MATCHES.find(m=>key(m)===k);answered=false;hinted=false;
+ render();
+}
+function render(){
+ const m=cur;
+ const home=m.h?'Arsenal':m.o,away=m.h?m.o:'Arsenal';
+ $('meta').innerHTML=[`<span class="chip comp">${esc(m.c)}</span>`,`<span class="chip">${esc(m.s)}</span>`,m.rd&&m.rd!=='Friendly'?`<span class="chip">${esc(m.rd)}</span>`:'',m.v?`<span class="chip">${esc(m.v)}</span>`:''].join('');
+ $('t1').className='team l'+(m.h?' ars':'');$('t2').className='team r'+(m.h?'':' ars');
+ $('t1').innerHTML=`${esc(home)}<small>home</small>`;$('t2').innerHTML=`${esc(away)}<small>away</small>`;
+ for(const id of['g1','g2']){$(id).value='';$(id).className='slot';$(id).disabled=false}
+ $('sc').value='';$('dt').value='';$('sc').disabled=$('dt').disabled=false;
+ $('hint').textContent='Show the month as a hint';$('hint').disabled=false;$('hint').hidden=false;
+ $('check').textContent='Check answer';$('skip').hidden=false;
+ $('reveal').className='reveal';$('reveal').innerHTML='';
+ $('g1').focus({preventScroll:true});
+}
+function arsScorers(m){
+ // an opponent's own goal is listed in Arsenal's column, marked "og"
+ return (m.h?m.g1:m.g2).map(([n,t])=>({n,t,og:/\bog\b/.test(t)}));
+}
+function matchName(guess,name,og){
+ const g=norm(guess);if(!g)return false;
+ if(og&&/^(og|own goal|own goals)$/.test(g))return true;
+ const n=norm(name);if(g===n)return true;
+ const parts=n.split(/[ -]/).filter(w=>w.length>=3);
+ return g.length>=3&&(parts.includes(g)||n.endsWith(' '+g)||g.split(' ').some(w=>w.length>=4&&parts.includes(w)));
+}
+function check(e){
+ e.preventDefault();
+ if(answered){next();return}
+ if(!cur)return;
+ const a=$('g1').value,b=$('g2').value;
+ if(a===''||b===''){($('g1').value===''?$('g1'):$('g2')).focus();return}
+ const m=cur,[h,aw]=m.ft,ga=+a,gb=+b;
+ const exact=ga===h&&gb===aw;
+ const res=(x,y)=>Math.sign(x-y);
+ const resultOk=!exact&&res(ga,gb)===res(h,aw);
+ let pts=exact?3:resultOk?1:0;
+ // scorers
+ const sc=arsScorers(m);
+ const guesses=$('sc').value.split(/,|\band\b|&/).map(s=>s.trim()).filter(Boolean);
+ const hits=new Set();
+ for(const gs of guesses){const i=sc.findIndex((x,j)=>!hits.has(j)&&matchName(gs,x.n,x.og));if(i>=0)hits.add(i)}
+ pts+=hits.size;
+ // date
+ let datePts=0,dateNote='';
+ if($('dt').value){
+  const diff=Math.abs((new Date($('dt').value)-new Date(m.d))/864e5);
+  datePts=diff===0?2:diff<=3?1:0;if(hinted)datePts=datePts/2;
+  dateNote=diff===0?'Date spot on':diff<=3?`Date ${diff} day${diff>1?'s':''} out`:'Date wrong';
+  pts+=datePts;
+ }
+ st.played++;st.pts+=pts;if(exact){st.exact++;st.streak++;st.best=Math.max(st.best,st.streak)}else st.streak=0;
+ store.set('stats',st);
+ hist.unshift({d:m.d,o:m.o,h:m.h,c:m.c,ft:m.ft,g:[ga,gb],p:pts,e:exact,r:resultOk});hist=hist.slice(0,200);store.set('hist',hist);
+ answered=true;
+ $('g1').className='slot '+(ga===h?'right':'wrong');$('g2').className='slot '+(gb===aw?'right':'wrong');
+ for(const id of['g1','g2','sc','dt'])$(id).disabled=true;
+ $('hint').hidden=true;$('skip').hidden=true;$('check').textContent='Next match';
+ const home=m.h?'Arsenal':m.o,away=m.h?m.o:'Arsenal';
+ const extra=[m.aet?'after extra time':'',m.pen?`${m.pen[0]}–${m.pen[1]} on penalties`:''].filter(Boolean).join(', ');
+ const side=(g,cls,title)=>`<div class="${cls}"><h3>${esc(title)}</h3><ul>${g.length?g.map(([n,t],i)=>`<li class="${title==='Arsenal'&&hits.has(i)?'hit':''}">${esc(n)} ${esc(t)}</li>`).join(''):'<li>No goals</li>'}</ul></div>`;
+ const v=exact?['ok','Spot on!']:resultOk?['half','Right result, wrong score']:['no','Not this time'];
+ $('reveal').innerHTML=`<p class="verdict ${v[0]}">${v[1]}</p>
+  <p class="final">${esc(home)} <b>${h}–${aw}</b> ${esc(away)}${extra?` (${esc(extra)})`:''}<br>${esc(fmtDate(m.d))}${m.v?' · '+esc(m.v):''}</p>
+  <div class="scorers">${side(m.g1,'',m.h?'Arsenal':m.o)}${side(m.g2,'r',m.h?m.o:'Arsenal')}</div>
+  <p class="pts-line">+${pts} point${pts===1?'':'s'}${guesses.length?` · ${hits.size} of ${sc.length} Arsenal scorer${sc.length===1?'':'s'} named`:''}${dateNote?' · '+esc(dateNote):''}</p>`;
+ $('reveal').className='reveal show';
+ drawStats();drawHist();
+ $('check').focus({preventScroll:true});
+}
+function drawStats(){$('sPts').textContent=st.pts%1?st.pts.toFixed(1):st.pts;$('sExact').textContent=`${st.exact}/${st.played}`;$('sStreak').textContent=st.streak;$('sBest').textContent=st.best}
+function drawHist(){
+ if(!hist.length){$('hist').innerHTML='<li class="empty">Nothing yet. His answers will show up here so you can look back over them.</li>';return}
+ $('hist').innerHTML=hist.slice(0,30).map(x=>{
+  const home=x.h?'Arsenal':x.o,away=x.h?x.o:'Arsenal';
+  return `<li><span class="dot" style="background:${x.e?'var(--ok)':x.r?'var(--brass)':'var(--bad)'}"></span><div><div class="m">${esc(home)} ${x.ft[0]}–${x.ft[1]} ${esc(away)}</div><div class="s">${esc(x.c)} · ${esc(fmtDate(x.d))} · guessed ${x.g[0]}–${x.g[1]}</div></div><span class="p">+${x.p%1?x.p.toFixed(1):x.p}</span></li>`}).join('');
+}
+$('board').addEventListener('submit',check);
+$('skip').addEventListener('click',()=>{if(!answered)next()});
+$('hint').addEventListener('click',()=>{if(!cur||answered)return;hinted=true;const[y,mo]=cur.d.split('-');$('hint').textContent=`It was in ${MON[+mo-1]} ${y}`;$('hint').disabled=true});
+$('fSeason').addEventListener('change',onFilter);$('fComp').addEventListener('change',onFilter);
+$('reset').addEventListener('click',()=>$('confirm').classList.add('show'));
+$('resetNo').addEventListener('click',()=>$('confirm').classList.remove('show'));
+$('resetYes').addEventListener('click',()=>{st={pts:0,played:0,exact:0,streak:0,best:0};hist=[];store.set('stats',st);store.set('hist',hist);$('confirm').classList.remove('show');drawStats();drawHist()});
+for(const id of['g1','g2'])$(id).addEventListener('input',e=>{const v=e.target.value.replace(/\D/g,'').slice(0,2);if(v!==e.target.value)e.target.value=v;if(id==='g1'&&v.length===1)$('g2').focus()});
+drawFilters();drawStats();drawHist();next();
+}
+</script>
+</body>
+</html>
